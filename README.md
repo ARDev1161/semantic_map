@@ -2,7 +2,7 @@
 
 A robot-independent spatial and semantic world model for ROS 2 and autonomous task planning.
 
-**Status:** initial architecture and implementation roadmap. No runtime functionality is claimed by this document.
+**Status:** experimental portable C++17 passive container core. Local build, core tests and installation verified; ROS 2 adapter, PDDL aggregation, real perception and integration are not implemented yet.
 
 ## Purpose
 
@@ -50,3 +50,37 @@ Spatial evidence is not restricted to a single point. Producers may submit a poi
 5. G1 demonstrator: use explicitly simulated semantic observations for people, speaker, objects and groups; use actual MapAnnotator geometry. Run equivalent scenarios with and without a tray and independently check the generated symbolic facts and physical action results.
 
 No database server, neural network, classifier, perception algorithm, inference engine, raw audio/video archive or full 3D reconstruction belongs in the first milestone. Keep sensor payloads in their owning systems and store only the spatial-semantic evidence needed by consumers.
+
+## Core library (development branch)
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix /path/to/prefix
+```
+
+Use `find_package(semantic_map CONFIG REQUIRED)` and link
+`semantic_map::semantic_map`. The header is
+`<semantic_map/store.hpp>`.
+
+The API uses source-scoped observation and relation keys, explicit
+entity owner declarations, immutable record pointers in snapshots,
+monotonically increasing container revisions, and explicit erase
+operations. Separate producers can keep conflicting hypotheses under
+their own keys. Unknown associations and spatial extent are representable
+without inventing data. Timestamps, frames, covariance, source confidence,
+weighted point clouds (mass, density or relative weight), areas and
+bearing uncertainty are preserved. No automatic fusion, correction,
+transform, entity remapping, deletion of expired observations or
+PDDL generation is performed. Consumers must evaluate freshness and
+eligibility using their own policies. All distances are in metres, angles
+in radians. Covariance validation checks finite entries, nonnegative
+diagonals and symmetry, not statistical calibration or positive
+semidefiniteness. Source-scoped keys are not an authentication mechanism;
+ROS ingress authorization belongs to an adapter. Snapshots copy indexes
+but share immutable record payloads; no full sensor raster is stored.
+
+The underlying C++ core was verified on x86_64 Linux, GCC, CMake release
+build, 2/2 CTest executables (immutability/conflict/concurrency and spatial
+validation). ARM is a portability goal, not yet measured.
