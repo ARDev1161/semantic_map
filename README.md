@@ -26,6 +26,12 @@ flowchart LR
 
 MapAnnotator remains authoritative for zone identity, boundaries, centroids and connectivity. SLAM remains authoritative for occupancy; Semantic Map references rather than duplicates the raw raster or point cloud. Nav2 continues to consume navigation maps and sensor streams directly.
 
+## Container boundary and probabilistic spatial data
+
+Semantic Map is strictly a passive container. Producers own all perception, tracking, classification, sensor fusion, source localization, frame transforms and inference. Consumers own interpretation, planning and affordance evaluation. The container provides ingestion, schema validation, storage, revisioned snapshots and retrieval only; it never fabricates a position, identity, relationship, confidence or eligibility for an action. It preserves distinct source observations instead of automatically fusing or overwriting conflicting evidence.
+
+Spatial evidence is not restricted to a single point. Producers may submit a point or pose with covariance; a polygon or 3D volume; a weighted point cloud or discrete spatial probability distribution; or a directional observation (e.g. an audio bearing with angular uncertainty). Each spatial representation identifies its frame, units, timestamp, source and uncertainty semantics. Probability masses and density estimates are distinguished, and weights need not be normalized unless the producer explicitly declares a probability mass distribution. Unknown extent and unknown uncertainty remain explicit. The container does not convert an uncertain observation into a hard occupied/free or action-capability fact.
+
 ## Proposed core model
 
 - **Entity:** stable ID, category (subject or object), type, pose/geometry, typed attributes and lifecycle. People and robots are subjects; physical items, doors and supporting surfaces are objects. Labels are not identities.
@@ -38,9 +44,9 @@ MapAnnotator remains authoritative for zone identity, boundaries, centroids and 
 ## Initial implementation scope
 
 1. Portable C++ core with a small dependency footprint; deterministic unit tests independent of ROS 2. Typed geometry references, subjects, objects, spatial observations and relations, immutable revisioned snapshots and explicit validity.
-2. ROS 2 adapter for geometry, tracked entities and multisensory observations. Normalize timestamps, frames and provenance. Accept modality-specific inputs via replaceable producers, without embedding camera, lidar or audio algorithms in this repository.
-3. Declarative affordance registry and scene-to-planning adapter. Export only supported, observed or explicitly simulated facts with stable IDs. Keep robot kinematics and manipulation/locomotion skills in Robot Planner's robot profile and action performers.
+2. ROS 2 adapter for geometry, tracked entities and multisensory observations. Preserve producer-supplied timestamps, frames, provenance and spatial uncertainty, with schema validation but no frame conversion or sensor fusion. Accept modality-specific inputs via replaceable producers, without embedding camera, lidar or audio algorithms in this repository.
+3. Scene-to-planning adapter in Robot Planner and declarative/open-world affordance registry in Robot Planner's separate module, not in Semantic Map. Export only supported, observed or explicitly simulated facts with stable IDs. Keep robot kinematics and manipulation/locomotion skills in Robot Planner's robot profile and action performers.
 4. Integrate against the actual Robot Planner / PDDL Aggregator interfaces on an isolated branch. Preserve the current map-only input path until compatibility is tested. Verify real PlanSys2 planning and state updates.
 5. G1 demonstrator: use explicitly simulated semantic observations for people, speaker, objects and groups; use actual MapAnnotator geometry. Run equivalent scenarios with and without a tray and independently check the generated symbolic facts and physical action results.
 
-No database server, neural recognition stack, raw audio/video archive or full 3D reconstruction is required for the first milestone. Keep sensor payloads in their owning systems and store only the spatial-semantic evidence needed by consumers.
+No database server, neural network, classifier, perception algorithm, inference engine, raw audio/video archive or full 3D reconstruction belongs in the first milestone. Keep sensor payloads in their owning systems and store only the spatial-semantic evidence needed by consumers.
