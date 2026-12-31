@@ -84,3 +84,16 @@ but share immutable record payloads; no full sensor raster is stored.
 The underlying C++ core was verified on x86_64 Linux, GCC, CMake release
 build, 2/2 CTest executables (immutability/conflict/concurrency and spatial
 validation). ARM is a portability goal, not yet measured.
+
+### Atomic producer updates
+
+`Store::replace_source(SourceRecords)` atomically replaces the complete
+entity/observation/relation contribution owned by one producer. All incoming
+records are validated before the current index changes; ownership conflicts
+or duplicate IDs reject the entire batch. An empty batch removes that
+producer's records without changing geometry references or other producers.
+Readers see either the old or the new snapshot, one revision per replacement.
+The copied index shares immutable payloads. Transport-level sequences,
+expiry scheduling, clock epochs and planning eligibility remain outside this
+passive library. The native CTest suite now covers the atomic update,
+rollback and concurrent-reader contracts (3/3 locally).

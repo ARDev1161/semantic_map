@@ -68,6 +68,14 @@ struct GeometryReference {
     std::string frame;
     std::vector<std::string> zone_ids,portal_ids;
 };
+// A full replacement of records owned by one producer. Relations and
+// observations may still reference unresolved identities, exactly as put().
+struct SourceRecords {
+    std::string source;
+    std::vector<Entity> entities;
+    std::vector<Observation> observations;
+    std::vector<Relation> relations;
+};
 using SourceKey=std::pair<std::string,std::string>;
 struct Snapshot {
     std::uint64_t revision{};
@@ -84,6 +92,7 @@ public:
     std::uint64_t put(Observation value);
     std::uint64_t put(Relation value);
     std::uint64_t put(GeometryReference value);
+    std::uint64_t replace_source(SourceRecords value);
     bool erase_entity(const std::string& id,const std::string& owner);
     bool erase_observation(const SourceKey& key);
     bool erase_relation(const SourceKey& key);
@@ -95,3 +104,4 @@ private:
     std::uint64_t next_revision() const;
 };
 }
+

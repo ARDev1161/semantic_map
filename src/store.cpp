@@ -70,6 +70,18 @@ void identities(const std::vector<std::string>& values){
     std::set<std::string> seen;
     for(const auto& v:values){id(v);require(seen.insert(v).second,"duplicate geometry reference");}
 }
+void validate(const Entity& v){
+    id(v.id);id(v.type);id(v.owner_source);attributes(v.attributes);
+    require(v.kind==EntityKind::Subject||v.kind==EntityKind::Object,"invalid entity kind");
+}
+void validate(const Observation& v){
+    id(v.id);stamp(v.stamp);id(v.modality);if(v.entity_id)id(*v.entity_id);
+    confidence(v.confidence);spatial(v.spatial);attributes(v.attributes);
+}
+void validate(const Relation& v){
+    id(v.id);id(v.predicate);id(v.subject_id);id(v.target_id);
+    stamp(v.stamp);confidence(v.confidence);attributes(v.attributes);
+}
 template<typename Map,typename Key>
 bool erase_record(Map& map,const Key& k,std::uint64_t& revision){
     auto it=map.find(k);if(it==map.end())return false;
@@ -82,8 +94,7 @@ std::uint64_t Store::next_revision() const{
     return current_.revision+1;
 }
 std::uint64_t Store::put(Entity v){
-    id(v.id);id(v.type);id(v.owner_source);attributes(v.attributes);
-    require(v.kind==EntityKind::Subject||v.kind==EntityKind::Object,"invalid entity kind");
+    validate(v);
     auto key=v.id;auto value=std::make_shared<const Entity>(std::move(v));
     std::unique_lock lock(mutex_);
     auto it=current_.entities.find(key);
@@ -91,15 +102,13 @@ std::uint64_t Store::put(Entity v){
     auto rev=next_revision();current_.entities.insert_or_assign(std::move(key),std::move(value));current_.revision=rev;return rev;
 }
 std::uint64_t Store::put(Observation v){
-    id(v.id);stamp(v.stamp);id(v.modality);if(v.entity_id)id(*v.entity_id);
-    confidence(v.confidence);spatial(v.spatial);attributes(v.attributes);
+    validate(v);
     SourceKey key{v.stamp.source,v.id};auto value=std::make_shared<const Observation>(std::move(v));
     std::unique_lock lock(mutex_);auto rev=next_revision();
     current_.observations.insert_or_assign(std::move(key),std::move(value));current_.revision=rev;return rev;
 }
 std::uint64_t Store::put(Relation v){
-    id(v.id);id(v.predicate);id(v.subject_id);id(v.target_id);
-    stamp(v.stamp);confidence(v.confidence);attributes(v.attributes);
+    validate(v);
     SourceKey key{v.stamp.source,v.id};auto value=std::make_shared<const Relation>(std::move(v));
     std::unique_lock lock(mutex_);auto rev=next_revision();
     current_.relations.insert_or_assign(std::move(key),std::move(value));current_.revision=rev;return rev;
@@ -109,6 +118,58 @@ std::uint64_t Store::put(GeometryReference v){
     auto key=v.map_id;auto value=std::make_shared<const GeometryReference>(std::move(v));
     std::unique_lock lock(mutex_);auto rev=next_revision();
     current_.geometry.insert_or_assign(std::move(key),std::move(value));current_.revision=rev;return rev;
+}
+std::uint64_t Store::replace_source(SourceRecords v){
+    id(v.source);
+    Snapshot staged;
+    // Build and validate all incoming records before acquiring the write lock.
+    // No payload is copied into a second store; the shared values move into
+    // the new index. A failed record leaves the current snapshot unchanged.
+    for(auto& e:v.entities){
+        validate(e);
+        require(e.owner_source==v.source,"entity is not owned by source");
+        auto key=e.id;
+        require(staged.entities.emplace(std::move(key),std::make_shared<const Entity>(std::move(e))).second,
+            "duplicate entity in source batch");
+    }
+    for(auto& o:v.observations){
+        validate(o);
+        require(o.stamp.source==v.source,"observation is not owned by source");
+        SourceKey key{v.source,o.id};
+        require(staged.observations.emplace(std::move(key),std::make_shared<const Observation>(std::move(o))).second,
+            "duplicate observation in source batch");
+    }
+    for(auto& r:v.relations){
+        validate(r);
+        require(r.stamp.source==v.source,"relation is not owned by source");
+        SourceKey key{v.source,r.id};
+        require(staged.relations.emplace(std::move(key),std::make_shared<const Relation>(std::move(r))).second,
+            "duplicate relation in source batch");
+    }
+    std::unique_lock lock(mutex_);
+    for(const auto& [key,value]:staged.entities){
+        auto it=current_.entities.find(key);
+        require(it==current_.entities.end()||it->second->owner_source==v.source,
+            "entity belongs to another producer");
+    }
+    auto rev=next_revision();
+    // Allocate the next index before replacing the old one for strong
+    // exception safety. Shared immutable record payloads are not cloned.
+    Snapshot next=current_;
+    for(auto it=next.entities.begin();it!=next.entities.end();)
+        if(it->second->owner_source==v.source)it=next.entities.erase(it);else ++it;
+    for(auto it=next.observations.lower_bound({v.source,""});
+        it!=next.observations.end()&&it->first.first==v.source;)
+        it=next.observations.erase(it);
+    for(auto it=next.relations.lower_bound({v.source,""});
+        it!=next.relations.end()&&it->first.first==v.source;)
+        it=next.relations.erase(it);
+    next.entities.merge(staged.entities);
+    next.observations.merge(staged.observations);
+    next.relations.merge(staged.relations);
+    next.revision=rev;
+    current_=std::move(next);
+    return rev;
 }
 bool Store::erase_entity(const std::string& id,const std::string& owner){
     std::unique_lock lock(mutex_);auto it=current_.entities.find(id);
@@ -120,3 +181,4 @@ bool Store::erase_relation(const SourceKey& key){std::unique_lock lock(mutex_);r
 bool Store::erase_geometry(const std::string& key){std::unique_lock lock(mutex_);return erase_record(current_.geometry,key,current_.revision);}
 Snapshot Store::snapshot()const{std::shared_lock lock(mutex_);return current_;}
 }
+

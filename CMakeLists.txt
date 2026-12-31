@@ -15,6 +15,9 @@ if(BUILD_TESTING)
   add_executable(semantic_map_validation_test tests/test_validation.cpp)
   target_link_libraries(semantic_map_validation_test PRIVATE semantic_map)
   add_test(NAME spatial_validation COMMAND semantic_map_validation_test)
+  add_executable(semantic_map_batch_test tests/test_batch.cpp)
+  target_link_libraries(semantic_map_batch_test PRIVATE semantic_map)
+  add_test(NAME atomic_source_batch COMMAND semantic_map_batch_test)
 endif()
 
 include(GNUInstallDirs)
@@ -34,3 +37,4 @@ write_basic_package_version_file(
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/semantic_mapConfig.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/semantic_mapConfigVersion.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/semantic_map)
+
