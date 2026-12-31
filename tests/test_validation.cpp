@@ -33,5 +33,11 @@ int main(){
  CHECK(std::holds_alternative<std::monostate>(s.snapshot().observations.at({"lidar","unknown"})->spatial));
  CHECK(!s.erase_entity("missing","wrong"));
  CHECK(s.snapshot().revision==3);
+ Observation region{"region",src,"lidar",std::nullopt,Aabb{{0,0,0},{1,1,1}},.8,{}};
+ region.position_covariance=cov;
+ CHECK(s.put(region)==4);
+ CHECK(s.snapshot().observations.at({"lidar","region"})->position_covariance==cov);
+ region.position_covariance=badcov;CHECK(fail(region));
  std::cout<<"Uncertainty, validity and explicit unknown tests passed\n";
 }
+

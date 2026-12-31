@@ -76,7 +76,7 @@ void validate(const Entity& v){
 }
 void validate(const Observation& v){
     id(v.id);stamp(v.stamp);id(v.modality);if(v.entity_id)id(*v.entity_id);
-    confidence(v.confidence);spatial(v.spatial);attributes(v.attributes);
+    confidence(v.confidence);spatial(v.spatial);attributes(v.attributes);covariance<3>(v.position_covariance);
 }
 void validate(const Relation& v){
     id(v.id);id(v.predicate);id(v.subject_id);id(v.target_id);

@@ -55,6 +55,9 @@ struct Observation {
     SpatialValue spatial;
     std::optional<double> confidence;
     Attributes attributes;
+    // Optional uncertainty of the observation's position, also for
+    // regions/clouds; not a replacement for intrinsic pose covariance.
+    std::optional<std::array<double,9>> position_covariance = std::nullopt;
 };
 struct Relation {
     std::string id,predicate,subject_id,target_id;

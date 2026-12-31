@@ -71,7 +71,7 @@ operations. Separate producers can keep conflicting hypotheses under
 their own keys. Unknown associations and spatial extent are representable
 without inventing data. Timestamps, frames, covariance, source confidence,
 weighted point clouds (mass, density or relative weight), areas and
-bearing uncertainty are preserved. No automatic fusion, correction,
+bearing uncertainty are preserved. An optional observation-level position covariance also represents uncertainty of a region/cloud position without reducing its spatial extent to a point. No automatic fusion, correction,
 transform, entity remapping, deletion of expired observations or
 PDDL generation is performed. Consumers must evaluate freshness and
 eligibility using their own policies. All distances are in metres, angles
