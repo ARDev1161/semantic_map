@@ -2,7 +2,7 @@
 
 A robot-independent spatial and semantic world model for ROS 2 and autonomous task planning.
 
-**Status:** experimental portable C++17 passive container core. Local build, core tests and installation verified; ROS 2 adapter, PDDL aggregation, real perception and integration are not implemented yet.
+**Status:** experimental portable C++17 passive container core. Local build, core tests and installation verified. The separate [Robot Planner transport and PDDL projection](https://github.com/ARDev1161/robot_planner/tree/feature/semantic-map/semantic_map) has been implemented and tested with live ROS 2 Jazzy and the existing aggregator using simulated perception inputs. Real perception integration and continuous physical execution are separate milestones.
 
 ## Purpose
 
